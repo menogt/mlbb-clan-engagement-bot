@@ -1,0 +1,257 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Group {
+  id              String   @id @default(cuid())
+  platformGroupId String
+  platform        String   @default("testConsole")
+  name            String
+  purpose         String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  members           Member[]
+  activityEvents    ActivityEvent[]
+  reminders         Reminder[]
+  botSetting        BotSetting?
+  generatedMessages GeneratedMessageLog[]
+  commandLogs       CommandLog[]
+
+  @@unique([platform, platformGroupId])
+  @@index([isActive])
+  @@map("groups")
+}
+
+model Member {
+  id                 String       @id @default(cuid())
+  groupId            String
+  platformMemberId   String
+  displayName        String
+  role               MemberRole   @default(MEMBER)
+  joinedAt           DateTime     @default(now())
+  lastActiveAt       DateTime?
+  totalMessages      Int          @default(0)
+  remindersCompleted Int          @default(0)
+  remindersMissed    Int          @default(0)
+  roastLevel         RoastLevel   @default(NORMAL)
+  status             MemberStatus @default(ACTIVE)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  group             Group                 @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  activityEvents    ActivityEvent[]
+  createdReminders  Reminder[]            @relation("ReminderCreatedBy")
+  assignedReminders Reminder[]            @relation("ReminderAssignedTo")
+  generatedMessages GeneratedMessageLog[]
+  commandLogs       CommandLog[]
+
+  @@unique([groupId, platformMemberId])
+  @@index([lastActiveAt])
+  @@index([status])
+  @@index([role])
+  @@map("members")
+}
+
+model ActivityEvent {
+  id          String            @id @default(cuid())
+  groupId     String
+  memberId    String?
+  type        ActivityEventType
+  messageText String?
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+
+  group  Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([memberId])
+  @@index([type])
+  @@map("activity_events")
+}
+
+model Reminder {
+  id                String         @id @default(cuid())
+  groupId           String
+  title             String
+  description       String?
+  reminderType      ReminderType
+  status            ReminderStatus @default(PENDING)
+  createdByMemberId String?
+  assignedMemberId  String?
+  dueAt             DateTime
+  sentAt            DateTime?
+  completedAt       DateTime?
+  cancelledAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  group          Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdBy      Member? @relation("ReminderCreatedBy", fields: [createdByMemberId], references: [id], onDelete: SetNull)
+  assignedMember Member? @relation("ReminderAssignedTo", fields: [assignedMemberId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, status])
+  @@index([dueAt])
+  @@index([assignedMemberId])
+  @@index([createdByMemberId])
+  @@map("reminders")
+}
+
+model BotSetting {
+  id                   String        @id @default(cuid())
+  groupId              String        @unique
+  botEnabled           Boolean       @default(true)
+  inactivitySoftHours  Int           @default(6)
+  inactivityStrongHours Int          @default(24)
+  inactivityEventHours Int           @default(72)
+  roastLevel           RoastLevel    @default(NORMAL)
+  reminderStyle        ReminderStyle @default(FUNNY)
+  aiEnabled            Boolean       @default(false)
+  weeklyReportDay      String?
+  weeklyReportTime     String?
+  allowedCommandRoles  Json?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([botEnabled])
+  @@map("bot_settings")
+}
+
+model GeneratedMessageLog {
+  id           String        @id @default(cuid())
+  groupId      String
+  memberId     String?
+  messageType  MessageType
+  source       MessageSource
+  prompt       String?
+  rawOutput    String?
+  finalText    String
+  safetyStatus SafetyStatus
+  metadata     Json?
+  createdAt    DateTime      @default(now())
+
+  group  Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([messageType])
+  @@index([safetyStatus])
+  @@map("generated_message_logs")
+}
+
+model CommandLog {
+  id           String        @id @default(cuid())
+  groupId      String
+  memberId     String?
+  commandName  String
+  rawText      String
+  status       CommandStatus
+  errorMessage String?
+  createdAt    DateTime      @default(now())
+
+  group  Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([commandName])
+  @@index([status])
+  @@map("command_logs")
+}
+
+enum MemberRole {
+  ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  LEFT
+  UNKNOWN
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  COMPLETED
+  CANCELLED
+  OVERDUE
+}
+
+enum ReminderType {
+  GROUP
+  PERSONAL
+}
+
+enum ActivityEventType {
+  MESSAGE_SENT
+  COMMAND_USED
+  REMINDER_CREATED
+  REMINDER_COMPLETED
+  REMINDER_CANCELLED
+  REMINDER_DUE
+  MEMBER_MENTIONED
+  MEMBER_BECAME_INACTIVE
+  GROUP_BECAME_INACTIVE
+  BOT_REVIVAL_MESSAGE_SENT
+  WEEKLY_REPORT_GENERATED
+  AWARDS_GENERATED
+  STATS_REQUESTED
+  LEADERBOARD_REQUESTED
+  SILENT_MEMBERS_REQUESTED
+}
+
+enum RoastLevel {
+  OFF
+  SOFT
+  NORMAL
+  SPICY
+}
+
+enum ReminderStyle {
+  PLAIN
+  FUNNY
+  ROAST
+  MOTIVATIONAL
+}
+
+enum MessageType {
+  REVIVAL
+  REMINDER_CONFIRMATION
+  REMINDER_DUE
+  WEEKLY_AWARD
+  WEEKLY_REPORT
+  ROAST
+  MISSION
+  FAKE_NEWS
+  ACTIVITY_COMMENT
+  GENERIC
+  HYPE
+}
+
+enum MessageSource {
+  TEMPLATE
+  AI
+  FALLBACK
+}
+
+enum SafetyStatus {
+  APPROVED
+  BLOCKED
+  FALLBACK_USED
+}
+
+enum CommandStatus {
+  SUCCESS
+  FAILED
+  DENIED
+}

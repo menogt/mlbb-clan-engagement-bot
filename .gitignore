@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+
+.env
+.env.local
+
+prisma/dev.db
+prisma/dev.db-journal
+
+npm-debug.log*
+
+work/
+outputs/
