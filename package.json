@@ -23,7 +23,7 @@
   "author": "",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=20.0.0"
+    "node": "20.x"
   },
   "dependencies": {
     "@prisma/client": "^6.10.1",
@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.3",
-    "@types/node": "^22.15.29",
+    "@types/node": "^22.19.20",
     "prisma": "^6.10.1",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
